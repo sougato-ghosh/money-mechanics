@@ -1,8 +1,12 @@
-from django.urls import path
-from . import views
+from django.urls import include, path
+from rest_framework.routers import DefaultRouter
+
+from .views import HealthCheckView, NoteViewSet
+
+router = DefaultRouter()
+router.register("notes", NoteViewSet, basename="note")
 
 urlpatterns = [
-    path("notes/", views.NoteListCreate.as_view(), name="note-list"),
-    path('notes/update/<int:pk>/', views.NoteUpdate.as_view(), name='update-note'),
-    path("notes/delete/<int:pk>/", views.NoteDelete.as_view(), name="delete-note"),
+    path("health/", HealthCheckView.as_view(), name="health-check"),
+    path("", include(router.urls)),
 ]

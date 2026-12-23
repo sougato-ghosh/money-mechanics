@@ -1,38 +1,63 @@
-import React, { useState } from "react";
-import api from "../api";
-import "../styles/Home.css";
+import React, { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
+import { createNote } from "../services/notes";
+import { getLocalTodayISO } from "../utils/date";
+import "../styles/Home.css";
+
+const MEAL_SECTIONS = ["Lunch", "Dinner"];
+const MEAL_PRESETS = [60, 65, 70];
 
 const Home = () => {
   const [lunchAmount, setLunchAmount] = useState("");
   const [dinnerAmount, setDinnerAmount] = useState("");
   const [transportAmount, setTransportAmount] = useState("");
   const [otherReference, setOtherReference] = useState("");
-  const [otherDate, setOtherDate] = useState(new Date().toISOString().split('T')[0]);
+  const [otherDate, setOtherDate] = useState(getLocalTodayISO);
   const [otherAmount, setOtherAmount] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [status, setStatus] = useState(null);
 
-  const createNote = (title, using_date, amount, onSuccess) => {
-    const numericAmount = parseFloat(amount);
-    if (isNaN(numericAmount)) {
-      alert("Invalid amount provided.");
+  useEffect(() => {
+    if (!status) return undefined;
+    const timer = setTimeout(() => setStatus(null), 3000);
+    return () => clearTimeout(timer);
+  }, [status]);
+
+  const handleCreateNote = async (title, using_date, rawAmount, onSuccess) => {
+    if (isSubmitting) return;
+
+    const cleanedTitle = title.trim();
+    if (!cleanedTitle) {
+      setStatus({ type: "error", text: "Please enter a reference title." });
       return;
     }
 
-    api
-      .post("/api/notes/", { title, using_date, amount: numericAmount })
-      .then((res) => {
-        if (res.status === 201) {
-          //alert("Note created!");
-          onSuccess?.(); // Clear relevant inputs
-        } else {
-          alert("Failed to create note. Status: " + res.status);
-        }
-      })
-      .catch((err) => {
-        console.error("Error creating note:", err.response ? err.response.data : err.message);
-        alert("Failed to create note. Check console for details.");
-      });
+    const numericAmount = parseFloat(rawAmount);
+    if (!Number.isFinite(numericAmount)) {
+      setStatus({ type: "error", text: "Please enter a valid amount." });
+      return;
+    }
+
+    setIsSubmitting(true);
+    setStatus(null);
+
+    try {
+      await createNote({ title: cleanedTitle, using_date, amount: numericAmount });
+      onSuccess?.();
+      setStatus({ type: "success", text: `Saved ${cleanedTitle} (${numericAmount.toFixed(2)}).` });
+    } catch (err) {
+      const message =
+        err.response?.data?.detail || "Failed to save entry. Please try again.";
+      setStatus({ type: "error", text: message });
+    } finally {
+      setIsSubmitting(false);
+    }
   };
+
+  const getMealState = (meal) =>
+    meal === "Lunch"
+      ? [lunchAmount, setLunchAmount]
+      : [dinnerAmount, setDinnerAmount];
 
   return (
     <div className="container">
@@ -42,72 +67,77 @@ const Home = () => {
         </Link>
       </header>
 
+      {status && (
+        <div
+          className={`status-message ${
+            status.type === "error" ? "status-error" : "status-success"
+          }`}
+          role="status"
+        >
+          {status.text}
+        </div>
+      )}
+
       <main className="home-main-content">
-        {["Lunch", "Dinner"].map((meal) => (
-          <section key={meal}>
-            <h2>{meal}</h2>
-            <div className="preset-buttons">
-              {[60, 65, 70].map((amt) => (
+        {MEAL_SECTIONS.map((meal) => {
+          const [value, setValue] = getMealState(meal);
+          return (
+            <section key={meal}>
+              <h2>{meal}</h2>
+              <div className="preset-buttons">
+                {MEAL_PRESETS.map((amt) => (
+                  <button
+                    key={amt}
+                    type="button"
+                    className="btn amount-btn"
+                    disabled={isSubmitting}
+                    onClick={() => handleCreateNote(meal, getLocalTodayISO(), amt)}
+                  >
+                    {amt}
+                  </button>
+                ))}
+              </div>
+              <div className="input-group">
+                <input
+                  type="number"
+                  step="any"
+                  placeholder="Enter Amount"
+                  className="input-field"
+                  value={value}
+                  onChange={(e) => setValue(e.target.value)}
+                />
                 <button
-                  key={amt}
-                  className="btn amount-btn"
+                  type="button"
+                  className="btn"
+                  disabled={isSubmitting}
                   onClick={() =>
-                    createNote(meal, new Date().toISOString().split('T')[0], amt)
+                    handleCreateNote(meal, getLocalTodayISO(), value, () => setValue(""))
                   }
                 >
-                  {amt}
+                  Submit
                 </button>
-              ))}
-            </div>
-            <div className="input-group">
-              <input
-                type="number"
-                placeholder="Enter Amount"
-                className="input-field"
-                value={meal === "Lunch" ? lunchAmount : dinnerAmount}
-                onChange={(e) =>
-                  meal === "Lunch"
-                    ? setLunchAmount(e.target.value)
-                    : setDinnerAmount(e.target.value)
-                }
-              />
-              <button
-                className="btn"
-                onClick={() =>
-                  createNote(
-                    meal,
-                    new Date().toISOString().split('T')[0],
-                    meal === "Lunch" ? lunchAmount : dinnerAmount,
-                    () => {
-                      if (meal === "Lunch") {
-                        setLunchAmount("");
-                      } else {
-                        setDinnerAmount("");
-                      }
-                    }
-                  )
-                }
-              >
-                Submit
-              </button>
-            </div>
-          </section>
-        ))}
+              </div>
+            </section>
+          );
+        })}
 
         <section>
           <h2>Transport</h2>
           <div className="input-group">
             <input
               type="number"
+              step="any"
               placeholder="Enter Amount"
               className="input-field"
               value={transportAmount}
               onChange={(e) => setTransportAmount(e.target.value)}
             />
             <button
+              type="button"
               className="btn"
+              disabled={isSubmitting}
               onClick={() =>
-                createNote("Transport", new Date().toISOString().split('T')[0], transportAmount, () =>
+                handleCreateNote("Transport", getLocalTodayISO(), transportAmount, () =>
                   setTransportAmount("")
                 )
               }
@@ -137,17 +167,20 @@ const Home = () => {
           <div className="input-group">
             <input
               type="number"
+              step="any"
               placeholder="Enter Amount"
               className="input-field"
               value={otherAmount}
               onChange={(e) => setOtherAmount(e.target.value)}
             />
             <button
+              type="button"
               className="btn"
+              disabled={isSubmitting}
               onClick={() =>
-                createNote(otherReference, otherDate, otherAmount, () => {
+                handleCreateNote(otherReference, otherDate, otherAmount, () => {
                   setOtherReference("");
-                  setOtherDate(new Date().toISOString().split('T')[0]);
+                  setOtherDate(getLocalTodayISO());
                   setOtherAmount("");
                 })
               }

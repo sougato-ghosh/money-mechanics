@@ -1,7 +1,100 @@
+:root {
+  --bg-page: #121212;
+  --bg-surface: #1e1e1e;
+  --bg-surface-alt: #232323;
+  --bg-button: #333;
+  --bg-button-hover: #424242;
+  --border-subtle: #333;
+  --border-strong: #4f4f4f;
+  --text-primary: #e0e0e0;
+  --text-heading: #fafafa;
+  --text-muted: #9ca3af;
+  --radius-md: 8px;
+  --radius-sm: 4px;
+}
+
 body {
-    font-family: 'Roboto', sans-serif;
-    background-color: #121212;
-    color: #E0E0E0;
-    margin: 0; /* Reset default margin */
-    padding: 0; /* Reset default padding */
+  font-family: "Roboto", sans-serif;
+  background-color: var(--bg-page);
+  color: var(--text-primary);
+  margin: 0;
+  padding: 0;
+}
+
+.material-icons {
+  font-size: 28px;
+  color: var(--text-primary);
+}
+
+.menu-button {
+  z-index: 1001;
+  position: fixed;
+  top: 15px;
+  left: 15px;
+  background: transparent;
+  color: var(--text-primary);
+  border: none;
+  padding: 8px;
+  border-radius: 50%;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.menu-button:hover {
+  background-color: rgba(255, 255, 255, 0.08);
+}
+
+.btn {
+  display: inline-block;
+  padding: 10px 15px;
+  border-radius: var(--radius-md);
+  background-color: var(--bg-button);
+  color: var(--text-primary);
+  font-weight: 500;
+  font-size: 1rem;
+  border: 1px solid transparent;
+  cursor: pointer;
+  text-decoration: none;
+  text-align: center;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.btn:hover:not(:disabled) {
+  background-color: var(--bg-button-hover);
+}
+
+.btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.btn-secondary {
+  background-color: transparent;
+  border: 1px solid var(--border-strong);
+  color: var(--text-primary);
+}
+
+.btn-secondary:hover:not(:disabled) {
+  background-color: #2c2c2c;
+}
+
+.status-message {
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  margin-bottom: 16px;
+  font-size: 0.95rem;
+}
+
+.status-success {
+  background-color: rgba(0, 105, 92, 0.35);
+  border: 1px solid #00695c;
+  color: #b2dfdb;
+}
+
+.status-error {
+  background-color: rgba(183, 28, 28, 0.3);
+  border: 1px solid #b71c1c;
+  color: #ffcdd2;
 }

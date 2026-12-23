@@ -1,0 +1,30 @@
+import api from "../api";
+
+export const fetchNotes = async ({ month, page = 1 } = {}) => {
+  const params = { page };
+  if (month) {
+    params.month = month;
+  }
+  const res = await api.get("/api/notes/", { params });
+  return res.data;
+};
+
+export const fetchMonthlySummary = async (month) => {
+  const params = month ? { month } : {};
+  const res = await api.get("/api/notes/summary/", { params });
+  return res.data;
+};
+
+export const createNote = async ({ title, using_date, amount }) => {
+  const res = await api.post("/api/notes/", { title, using_date, amount });
+  return res.data;
+};
+
+export const updateNote = async (id, payload) => {
+  const res = await api.patch(`/api/notes/${id}/`, payload);
+  return res.data;
+};
+
+export const deleteNote = async (id) => {
+  await api.delete(`/api/notes/${id}/`);
+};

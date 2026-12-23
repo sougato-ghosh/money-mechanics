@@ -1,8 +1,22 @@
+# Python / Django
 env/
-.env
 venv/
 __pycache__/
 *.pyc
 *.pyo
 *.pyd
 *.sqlite3
+backend/staticfiles/
+
+# Node / Vite
+node_modules/
+frontend/dist/
+
+# Environment files
+.env
+.env.*
+!.env.example
+
+# Misc
+*.log
+.DS_Store
