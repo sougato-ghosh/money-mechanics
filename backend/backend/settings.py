@@ -91,11 +91,12 @@ TEMPLATES = [
 
 WSGI_APPLICATION = "backend.wsgi.application"
 
-# Database (Supabase session pooler port 5432 supports persistent connections with health checks)
+# Database: default conn_max_age=0 releases connections immediately after each
+# request, preventing connection exhaustion on Supabase's pooler under ASGI.
 DATABASES = {
     "default": dj_database_url.config(
         default=os.environ.get("DATABASE_URL", f"sqlite:///{BASE_DIR / 'db.sqlite3'}"),
-        conn_max_age=int(os.environ.get("DB_CONN_MAX_AGE", "600")),
+        conn_max_age=int(os.environ.get("DB_CONN_MAX_AGE", "0")),
         conn_health_checks=True,
     )
 }
@@ -136,3 +137,18 @@ CORS_ALLOWED_ORIGINS = _env_list(
     "http://localhost:5173,http://127.0.0.1:5173,https://moneymechanics.netlify.app",
 )
 CORS_ALLOW_CREDENTIALS = True
+
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "handlers": {
+        "console": {"class": "logging.StreamHandler"},
+    },
+    "loggers": {
+        "django.request": {
+            "handlers": ["console"],
+            "level": "ERROR",
+            "propagate": False,
+        },
+    },
+}

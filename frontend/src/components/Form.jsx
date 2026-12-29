@@ -6,9 +6,15 @@ import "../styles/Form.css";
 import LoadingIndicator from "./LoadingIndicator";
 
 function extractErrorMessage(error) {
+  const status = error.response?.status;
   const data = error.response?.data;
   if (!data) return error.message || "Request failed.";
-  if (typeof data === "string") return data;
+  if (typeof data === "string") {
+    if (data.trim().startsWith("<")) {
+      return `Server error${status ? ` (${status})` : ""}. Please try again.`;
+    }
+    return data;
+  }
   if (data.detail) return data.detail;
   const firstKey = Object.keys(data)[0];
   if (firstKey) {
