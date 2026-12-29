@@ -10,7 +10,9 @@ Personal expense tracking web application built with **Django 5.2 + Django REST 
   - `POST /api/token/` & `POST /api/token/refresh/` — JWT auth.
   - `GET/POST /api/notes/` — list (paginated, supports `?month=YYYY-MM`) & create entries.
   - `GET/PUT/PATCH/DELETE /api/notes/<id>/` — retrieve, update, or delete an entry scoped to the authenticated user.
-  - `GET /api/notes/summary/?month=YYYY-MM` — Postgres-aggregated monthly total and count.
+  - `GET /api/notes/summary/?month=YYYY-MM` — Postgres-aggregated monthly total, count, and category breakdown.
+  - `GET /api/notes/history/` — Postgres-aggregated multi-month overview (`?months=12`, `?year=YYYY`, or `?all=true`).
+  - `POST /api/notes/bulk-delete/` — delete multiple entries owned by the authenticated user in one query.
 - **`frontend/`**: React SPA deployed on Netlify with automatic single-flight JWT refresh, local-timezone date handling, and server-side monthly filtering.
 
 ## Local Development
@@ -57,5 +59,6 @@ npm run build
 
 ## Deployment Notes
 
-- **Backend (Render)**: `backend/Procfile` runs `gunicorn backend.wsgi:application --bind 0.0.0.0:${PORT:-8000} --workers 2 --timeout 60`. Ensure `SECRET_KEY`, `DATABASE_URL` (Supabase session pooler on port `5432`), `ALLOWED_HOSTS`, and `CORS_ALLOWED_ORIGINS` (your Netlify origin) are set. Run `python manage.py migrate` on deploy to apply the `note_author_date_idx` index.
+- **Backend (Render)**: Runs `python -m gunicorn backend.asgi:application -k uvicorn.workers.UvicornWorker`. Keep `uvicorn` in `backend/requirements.txt` and `DB_CONN_MAX_AGE=0` (default) so ASGI threads don't exhaust Supabase's session pooler limit. Ensure `SECRET_KEY` and `DATABASE_URL` are set; `RENDER_EXTERNAL_HOSTNAME` and `https://moneymechanics.netlify.app` are auto-configured for `ALLOWED_HOSTS` and CORS.
 - **Frontend (Netlify)**: Build command `npm run build`, publish directory `dist`, env var `VITE_API_URL` pointing to your Render backend URL.
+- **Upgrade Guidelines**: See [AGENTS.md](AGENTS.md) for production guardrails, domain rules, and required verification steps for future upgrades.
