@@ -169,6 +169,23 @@ class NoteViewSet(viewsets.ModelViewSet):
             }
         )
 
+    @action(detail=False, methods=["post"], url_path="bulk-delete")
+    def bulk_delete(self, request):
+        ids = request.data.get("ids")
+        if (
+            not isinstance(ids, list)
+            or len(ids) == 0
+            or not all(isinstance(i, int) and not isinstance(i, bool) for i in ids)
+        ):
+            raise ValidationError(
+                {"ids": "Expected a non-empty list of integer note IDs."}
+            )
+
+        deleted_count, _ = Note.objects.filter(
+            author=request.user, id__in=ids
+        ).delete()
+        return Response({"deleted": deleted_count})
+
 
 class CreateUserView(generics.CreateAPIView):
     queryset = User.objects.all()

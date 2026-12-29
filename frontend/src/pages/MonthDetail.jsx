@@ -6,7 +6,7 @@ import {
   fetchNotes,
   fetchMonthlySummary,
   fetchMonthlyHistory,
-  deleteNote,
+  bulkDeleteNotes,
 } from "../services/notes";
 import {
   getCurrentMonthISO,
@@ -32,11 +32,15 @@ function MonthDetail() {
   const [hasNextPage, setHasNextPage] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
-  const [deletingId, setDeletingId] = useState(null);
-  const [deleteActive, setDeleteActive] = useState(false);
+
+  // Gmail-style multi-select state
+  const [selectedIds, setSelectedIds] = useState(() => new Set());
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
   const [status, setStatus] = useState(null);
 
   const monthCacheRef = useRef({});
+  const selectAllRef = useRef(null);
 
   // Fetch list of months with recorded data once for the dropdown
   useEffect(() => {
@@ -99,9 +103,49 @@ function MonthDetail() {
     }
   }, []);
 
+  // Reset selection & load data whenever selectedMonth changes
   useEffect(() => {
+    setSelectedIds(new Set());
+    setConfirmingDelete(false);
     loadMonth(selectedMonth);
   }, [selectedMonth, loadMonth]);
+
+  const selectedCount = selectedIds.size;
+  const allSelected = notes.length > 0 && selectedCount === notes.length;
+  const someSelected = selectedCount > 0 && selectedCount < notes.length;
+
+  useEffect(() => {
+    if (selectAllRef.current) {
+      selectAllRef.current.indeterminate = someSelected;
+    }
+  }, [someSelected]);
+
+  const toggleSelectOne = (id) => {
+    setConfirmingDelete(false);
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+      return next;
+    });
+  };
+
+  const toggleSelectAll = () => {
+    setConfirmingDelete(false);
+    if (allSelected) {
+      setSelectedIds(new Set());
+    } else {
+      setSelectedIds(new Set(notes.map((n) => n.id)));
+    }
+  };
+
+  const clearSelection = () => {
+    setSelectedIds(new Set());
+    setConfirmingDelete(false);
+  };
 
   const handleLoadMore = async () => {
     if (loadingMore || !hasNextPage) return;
@@ -129,22 +173,41 @@ function MonthDetail() {
     }
   };
 
-  const handleDeleteNote = async (note) => {
-    setDeletingId(note.id);
+  const handleBulkDelete = async () => {
+    const ids = Array.from(selectedIds);
+    if (ids.length === 0 || isDeleting) return;
+
+    setIsDeleting(true);
     setStatus(null);
     try {
-      await deleteNote(note.id);
-      const amount = parseFloat(note.amount);
-      const validAmount = Number.isFinite(amount) ? amount : 0;
-      const nextNotes = notes.filter((item) => item.id !== note.id);
-      const nextTotal = totalAmount - validAmount;
+      await bulkDeleteNotes(ids);
 
-      const noteCat = deriveCategory(note.title);
+      const deletedSet = new Set(ids);
+      const removedNotes = notes.filter((n) => deletedSet.has(n.id));
+      const nextNotes = notes.filter((n) => !deletedSet.has(n.id));
+
+      // Accumulate amount & category deltas from removed rows
+      let removedSum = 0;
+      const categoryDeltas = {};
+      for (const note of removedNotes) {
+        const amt = parseFloat(note.amount);
+        const validAmt = Number.isFinite(amt) ? amt : 0;
+        removedSum += validAmt;
+        const cat = deriveCategory(note.title);
+        if (!categoryDeltas[cat]) {
+          categoryDeltas[cat] = { count: 0, amount: 0 };
+        }
+        categoryDeltas[cat].count += 1;
+        categoryDeltas[cat].amount += validAmt;
+      }
+
+      const nextTotal = totalAmount - removedSum;
       const nextCategories = categories
         .map((cat) => {
-          if (cat.category !== noteCat) return cat;
-          const updatedCount = cat.count - 1;
-          const updatedTotal = parseFloat(cat.total) - validAmount;
+          const delta = categoryDeltas[cat.category];
+          if (!delta) return cat;
+          const updatedCount = cat.count - delta.count;
+          const updatedTotal = parseFloat(cat.total) - delta.amount;
           return {
             ...cat,
             count: updatedCount,
@@ -156,6 +219,8 @@ function MonthDetail() {
       setNotes(nextNotes);
       setTotalAmount(nextTotal);
       setCategories(nextCategories);
+      setSelectedIds(new Set());
+      setConfirmingDelete(false);
 
       if (monthCacheRef.current[selectedMonth]) {
         monthCacheRef.current[selectedMonth] = {
@@ -166,11 +231,14 @@ function MonthDetail() {
         };
       }
 
-      setStatus({ type: "success", text: `Deleted "${note.title}".` });
+      setStatus({
+        type: "success",
+        text: `Deleted ${ids.length} ${ids.length === 1 ? "entry" : "entries"}.`,
+      });
     } catch {
-      setStatus({ type: "error", text: "Failed to delete entry." });
+      setStatus({ type: "error", text: "Failed to delete selected entries." });
     } finally {
-      setDeletingId(null);
+      setIsDeleting(false);
     }
   };
 
@@ -237,14 +305,6 @@ function MonthDetail() {
             )}
           </div>
         </div>
-
-        <button
-          type="button"
-          onClick={() => setDeleteActive((active) => !active)}
-          className="btn-activate-delete"
-        >
-          {deleteActive ? "Deactivate Delete" : "Activate Delete"}
-        </button>
       </div>
 
       {!loading && categories.length > 0 && (
@@ -278,12 +338,85 @@ function MonthDetail() {
       )}
 
       <div className="notes-list-container">
-        <div className="notes-header">
-          <span>Title</span>
-          <span>Date</span>
-          <span className="col-right">Amount</span>
-          <span className="col-center">Action</span>
-        </div>
+        {selectedCount > 0 ? (
+          <div className="selection-toolbar" role="toolbar" aria-label="Selection actions">
+            <div className="selection-toolbar-left">
+              <label className="note-checkbox-cell">
+                <input
+                  ref={selectAllRef}
+                  type="checkbox"
+                  className="note-checkbox"
+                  checked={allSelected}
+                  onChange={toggleSelectAll}
+                  aria-label="Select all entries"
+                />
+              </label>
+              <span className="selection-count">{selectedCount} selected</span>
+              <button
+                type="button"
+                className="toolbar-clear-btn"
+                onClick={clearSelection}
+                disabled={isDeleting}
+              >
+                Clear
+              </button>
+            </div>
+
+            <div className="selection-toolbar-right">
+              {confirmingDelete ? (
+                <div className="confirm-delete-group">
+                  <span className="confirm-delete-text">
+                    Delete {selectedCount}?
+                  </span>
+                  <button
+                    type="button"
+                    className="btn-confirm-delete"
+                    onClick={handleBulkDelete}
+                    disabled={isDeleting}
+                  >
+                    {isDeleting ? "Deleting..." : "Confirm"}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-cancel-delete"
+                    onClick={() => setConfirmingDelete(false)}
+                    disabled={isDeleting}
+                  >
+                    Cancel
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  className="icon-delete-btn"
+                  onClick={() => setConfirmingDelete(true)}
+                  aria-label={`Delete ${selectedCount} selected entries`}
+                  title="Delete selected"
+                >
+                  <span className="material-icons">delete</span>
+                </button>
+              )}
+            </div>
+          </div>
+        ) : (
+          <div className="notes-header">
+            <label className="note-checkbox-cell">
+              <input
+                ref={selectAllRef}
+                type="checkbox"
+                className="note-checkbox"
+                checked={allSelected}
+                disabled={notes.length === 0}
+                onChange={toggleSelectAll}
+                aria-label="Select all entries"
+              />
+            </label>
+            <span>Title</span>
+            <span>Date</span>
+            <span className="col-right">Amount</span>
+          </div>
+        )}
+
         <div className="notes-body">
           {loading ? (
             <LoadingIndicator />
@@ -296,9 +429,8 @@ function MonthDetail() {
               <Note
                 key={note.id}
                 note={note}
-                onDelete={handleDeleteNote}
-                deleteActive={deleteActive}
-                isDeleting={deletingId === note.id}
+                selected={selectedIds.has(note.id)}
+                onToggleSelect={toggleSelectOne}
               />
             ))
           )}

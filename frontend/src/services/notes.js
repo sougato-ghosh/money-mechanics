@@ -41,3 +41,8 @@ export const updateNote = async (id, payload) => {
 export const deleteNote = async (id) => {
   await api.delete(`/api/notes/${id}/`);
 };
+
+export const bulkDeleteNotes = async (ids) => {
+  const res = await api.post("/api/notes/bulk-delete/", { ids });
+  return res.data;
+};

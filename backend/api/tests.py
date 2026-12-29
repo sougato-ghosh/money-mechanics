@@ -177,3 +177,24 @@ class NoteAPITests(APITestCase):
             status.HTTP_404_NOT_FOUND,
         )
         self.assertEqual(self.client.delete(detail_url).status_code, status.HTTP_404_NOT_FOUND)
+
+    def test_bulk_delete_scoped_to_user(self):
+        self.client.force_authenticate(user=self.user_a)
+        url = reverse("note-bulk-delete")
+        response = self.client.post(
+            url,
+            {"ids": [self.note_dec_1.id, self.note_dec_2.id, self.note_other_user.id]},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data, {"deleted": 2})
+        self.assertFalse(Note.objects.filter(id=self.note_dec_1.id).exists())
+        self.assertFalse(Note.objects.filter(id=self.note_dec_2.id).exists())
+        self.assertTrue(Note.objects.filter(id=self.note_other_user.id).exists())
+
+    def test_bulk_delete_invalid_payloads_return_400(self):
+        self.client.force_authenticate(user=self.user_a)
+        url = reverse("note-bulk-delete")
+        for payload in ({}, {"ids": []}, {"ids": "1,2"}, {"ids": ["abc"]}, {"ids": [True]}):
+            response = self.client.post(url, payload, format="json")
+            self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)

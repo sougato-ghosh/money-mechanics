@@ -145,16 +145,13 @@
   display: flex;
   align-items: center;
   gap: 12px;
+  flex-wrap: wrap;
 }
 
 .insight-summary h2 {
   margin: 0;
   font-size: 1.25rem;
   color: var(--text-heading);
-}
-
-.btn-compact {
-  padding: 6px 12px;
 }
 
 .link-button {
@@ -168,22 +165,6 @@
   text-decoration: underline;
 }
 
-.btn-activate-delete {
-  padding: 10px 15px;
-  background-color: #004d40;
-  color: #b2dfdb;
-  border: none;
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-  font-weight: 500;
-  white-space: nowrap;
-  transition: background-color 0.15s ease-in-out;
-}
-
-.btn-activate-delete:hover {
-  background-color: #00695c;
-}
-
 .notes-list-container {
   margin-top: 20px;
   background-color: var(--bg-surface);
@@ -194,11 +175,12 @@
 
 .notes-header {
   display: grid;
-  grid-template-columns: 3fr 2fr 1fr 1fr;
+  grid-template-columns: 36px 3fr 2fr 1fr;
+  align-items: center;
   font-weight: bold;
-  padding: 0.5rem 0;
+  padding: 0.5rem 4px;
   border-bottom: 1px solid var(--border-subtle);
-  margin-bottom: 10px;
+  margin-bottom: 6px;
   color: #bdbdbd;
 }
 
@@ -211,8 +193,115 @@
   text-align: right;
 }
 
-.notes-header .col-center {
-  text-align: center;
+/* Gmail-style contextual selection toolbar */
+.selection-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px 6px 4px;
+  margin-bottom: 6px;
+  background-color: rgba(0, 105, 92, 0.25);
+  border: 1px solid #00695c;
+  border-radius: var(--radius-sm);
+  min-height: 36px;
+}
+
+.selection-toolbar-left,
+.selection-toolbar-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.selection-count {
+  font-weight: 500;
+  font-size: 0.95rem;
+  color: #b2dfdb;
+}
+
+.toolbar-clear-btn {
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  cursor: pointer;
+  padding: 4px 6px;
+  border-radius: var(--radius-sm);
+}
+
+.toolbar-clear-btn:hover:not(:disabled) {
+  color: var(--text-heading);
+  background-color: rgba(255, 255, 255, 0.08);
+}
+
+.icon-delete-btn {
+  background: transparent;
+  border: none;
+  color: #ef9a9a;
+  cursor: pointer;
+  padding: 4px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.icon-delete-btn .material-icons {
+  font-size: 22px;
+  color: inherit;
+}
+
+.icon-delete-btn:hover {
+  background-color: rgba(183, 28, 28, 0.35);
+  color: #ffebee;
+}
+
+.confirm-delete-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.confirm-delete-text {
+  font-size: 0.88rem;
+  color: #ffcdd2;
+  font-weight: 500;
+}
+
+.btn-confirm-delete {
+  padding: 5px 10px;
+  background-color: #b71c1c;
+  color: #ffebee;
+  border: none;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+
+.btn-confirm-delete:hover:not(:disabled) {
+  background-color: #c62828;
+}
+
+.btn-confirm-delete:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.btn-cancel-delete {
+  padding: 5px 10px;
+  background-color: transparent;
+  color: var(--text-primary);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  font-size: 0.85rem;
+}
+
+.btn-cancel-delete:hover:not(:disabled) {
+  background-color: rgba(255, 255, 255, 0.08);
 }
 
 .notes-body {
@@ -252,5 +341,9 @@
 
   .notes-header {
     display: none;
+  }
+
+  .selection-toolbar {
+    flex-wrap: wrap;
   }
 }

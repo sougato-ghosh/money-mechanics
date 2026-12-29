@@ -1,9 +1,38 @@
 .note-item-row {
   display: grid;
-  grid-template-columns: 3fr 2fr 1fr 1fr;
+  grid-template-columns: 36px 3fr 2fr 1fr;
   align-items: center;
-  padding: 8px 0;
+  padding: 10px 4px;
   border-bottom: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  transition: background-color 0.15s ease;
+}
+
+.note-item-row:hover {
+  background-color: rgba(255, 255, 255, 0.03);
+}
+
+.note-item-selected {
+  background-color: rgba(0, 105, 92, 0.22);
+}
+
+.note-item-selected:hover {
+  background-color: rgba(0, 105, 92, 0.28);
+}
+
+.note-checkbox-cell {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.note-checkbox {
+  width: 17px;
+  height: 17px;
+  accent-color: #26a69a;
+  cursor: pointer;
+  margin: 0;
 }
 
 .note-item-row span {
@@ -19,38 +48,22 @@
 
 .note-item-row .note-amount {
   text-align: right;
-}
-
-.note-item-row .delete-button {
-  padding: 5px 10px;
-  background-color: #b71c1c;
-  color: #ffebee;
-  border: none;
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-  justify-self: center;
-  transition: background-color 0.15s ease-in-out;
-}
-
-.note-item-row .delete-button:hover:not(:disabled) {
-  background-color: #c62828;
-}
-
-.note-item-row .delete-button:disabled {
-  background-color: #424242;
-  color: #757575;
-  cursor: not-allowed;
+  font-variant-numeric: tabular-nums;
 }
 
 @media (max-width: 600px) {
   .note-item-row {
-    grid-template-columns: 1fr auto;
+    grid-template-columns: 32px 1fr auto;
     grid-template-areas:
-      "title amount"
-      "date action";
-    row-gap: 6px;
-    column-gap: 12px;
-    padding: 12px 2px;
+      "check title amount"
+      "check date amount";
+    row-gap: 4px;
+    column-gap: 10px;
+    padding: 12px 4px;
+  }
+
+  .note-item-row .note-checkbox-cell {
+    grid-area: check;
   }
 
   .note-item-row span {
@@ -68,7 +81,6 @@
   .note-item-row .note-amount {
     grid-area: amount;
     font-weight: 600;
-    font-variant-numeric: tabular-nums;
     overflow: visible;
     text-overflow: unset;
   }
@@ -79,12 +91,5 @@
     color: var(--text-muted);
     overflow: visible;
     text-overflow: unset;
-  }
-
-  .note-item-row .delete-button {
-    grid-area: action;
-    justify-self: end;
-    padding: 4px 10px;
-    font-size: 0.85rem;
   }
 }
