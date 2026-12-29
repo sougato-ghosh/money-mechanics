@@ -1,7 +1,9 @@
 import axios from "axios";
 import { ACCESS_TOKEN, REFRESH_TOKEN } from "./constants";
 
-const baseURL = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
+const baseURL = (
+  import.meta.env.VITE_API_URL || "http://127.0.0.1:8000"
+).replace(/\/+$/, "");
 
 const AUTH_PATHS = ["/api/token/", "/api/token/refresh/", "/api/user/register/"];
 

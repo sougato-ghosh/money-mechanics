@@ -96,8 +96,15 @@ function MonthDetail() {
       setCategories(entry.categories);
       setPage(entry.page);
       setHasNextPage(entry.hasNextPage);
-    } catch {
-      setStatus({ type: "error", text: "Failed to load month details." });
+    } catch (err) {
+      const code = err.response?.status;
+      const detail = err.response?.data?.detail || err.message;
+      setStatus({
+        type: "error",
+        text: `Failed to load month details${code ? ` (${code})` : ""}${
+          detail ? `: ${detail}` : "."
+        }`,
+      });
     } finally {
       setLoading(false);
     }

@@ -28,8 +28,14 @@ function Insight() {
       const data = await fetchMonthlyHistory(query);
       setHistoryMonths(data.months ?? []);
       setAvailableYears(data.available_years ?? []);
-    } catch {
-      setError("Failed to load monthly overview.");
+    } catch (err) {
+      const code = err.response?.status;
+      const detail = err.response?.data?.detail || err.message;
+      setError(
+        `Failed to load monthly overview${code ? ` (${code})` : ""}${
+          detail ? `: ${detail}` : "."
+        }`
+      );
     } finally {
       setLoading(false);
     }
