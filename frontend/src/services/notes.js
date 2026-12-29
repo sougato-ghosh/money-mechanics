@@ -15,6 +15,19 @@ export const fetchMonthlySummary = async (month) => {
   return res.data;
 };
 
+export const fetchMonthlyHistory = async ({ months, year, all } = {}) => {
+  const params = {};
+  if (all) {
+    params.all = "true";
+  } else if (year) {
+    params.year = year;
+  } else if (months) {
+    params.months = months;
+  }
+  const res = await api.get("/api/notes/history/", { params });
+  return res.data;
+};
+
 export const createNote = async ({ title, using_date, amount }) => {
   const res = await api.post("/api/notes/", { title, using_date, amount });
   return res.data;

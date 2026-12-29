@@ -3,8 +3,8 @@ from datetime import date
 from decimal import Decimal
 
 from django.contrib.auth.models import User
-from django.db.models import Count, Sum
-from django.db.models.functions import Coalesce
+from django.db.models import Case, CharField, Count, Sum, Value, When
+from django.db.models.functions import Coalesce, TruncMonth
 from rest_framework import generics, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
@@ -28,6 +28,23 @@ def _parse_month_param(month_str: str) -> tuple[date, date]:
         return date(year, month, 1), date(year, month, last_day)
     except (ValueError, calendar.IllegalMonthError):
         raise ValidationError({"month": "Invalid month format. Expected YYYY-MM."})
+
+
+def _subtract_months(ref: date, count: int) -> date:
+    """Return the first day of the month (count - 1) months before ref's month."""
+    total_months = ref.year * 12 + (ref.month - 1) - (count - 1)
+    year, month_zero = divmod(total_months, 12)
+    return date(year, month_zero + 1, 1)
+
+
+def _category_expression():
+    return Case(
+        When(title__iexact="Lunch", then=Value("Lunch")),
+        When(title__iexact="Dinner", then=Value("Dinner")),
+        When(title__iexact="Transport", then=Value("Transport")),
+        default=Value("Others"),
+        output_field=CharField(),
+    )
 
 
 class HealthCheckView(APIView):
@@ -61,11 +78,94 @@ class NoteViewSet(viewsets.ModelViewSet):
             total=Coalesce(Sum("amount"), Decimal("0.00")),
             count=Count("id"),
         )
+        category_rows = (
+            queryset.annotate(category=_category_expression())
+            .values("category")
+            .annotate(
+                total=Coalesce(Sum("amount"), Decimal("0.00")),
+                count=Count("id"),
+            )
+            .order_by("-total", "category")
+        )
+        categories = [
+            {
+                "category": row["category"],
+                "total": f"{row['total']:.2f}",
+                "count": row["count"],
+            }
+            for row in category_rows
+        ]
         return Response(
             {
                 "month": month_str,
                 "total": f"{aggregates['total']:.2f}",
                 "count": aggregates["count"],
+                "categories": categories,
+            }
+        )
+
+    @action(detail=False, methods=["get"])
+    def history(self, request):
+        base_qs = Note.objects.filter(author=request.user)
+        available_years = [
+            d.year for d in base_qs.dates("using_date", "year", order="DESC")
+        ]
+
+        show_all = request.query_params.get("all", "").strip().lower() in (
+            "true",
+            "1",
+            "yes",
+        )
+        year_param = request.query_params.get("year")
+        months_param = request.query_params.get("months")
+
+        queryset = base_qs
+        if year_param:
+            try:
+                year = int(year_param)
+                if year < 1900 or year > 9999:
+                    raise ValueError
+            except ValueError:
+                raise ValidationError({"year": "Invalid year. Expected YYYY."})
+            queryset = queryset.filter(using_date__year=year)
+        elif not show_all:
+            months_count = 12
+            if months_param is not None:
+                try:
+                    months_count = int(months_param)
+                    if months_count < 1 or months_count > 120:
+                        raise ValueError
+                except ValueError:
+                    raise ValidationError(
+                        {"months": "Invalid months value. Expected integer 1-120."}
+                    )
+            start_date = _subtract_months(date.today(), months_count)
+            queryset = queryset.filter(using_date__gte=start_date)
+
+        rows = (
+            queryset.annotate(month=TruncMonth("using_date"))
+            .values("month")
+            .annotate(
+                total=Coalesce(Sum("amount"), Decimal("0.00")),
+                count=Count("id"),
+            )
+            .order_by("-month")
+        )
+
+        months_data = [
+            {
+                "month": row["month"].strftime("%Y-%m"),
+                "total": f"{row['total']:.2f}",
+                "count": row["count"],
+            }
+            for row in rows
+            if row["month"] is not None
+        ]
+
+        return Response(
+            {
+                "months": months_data,
+                "available_years": available_years,
             }
         )
 

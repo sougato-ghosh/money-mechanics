@@ -6,6 +6,7 @@ import Home from "./pages/Home";
 import NotFound from "./pages/NotFound";
 import ProtectedRoute from "./components/ProtectedRoute";
 import Insight from "./pages/Insight";
+import MonthDetail from "./pages/MonthDetail";
 import Layout from "./components/Layout";
 import Logout from "./pages/Logout";
 
@@ -29,6 +30,16 @@ function App() {
             <ProtectedRoute>
               <Layout>
                 <Insight />
+              </Layout>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/insight/:month"
+          element={
+            <ProtectedRoute>
+              <Layout>
+                <MonthDetail />
               </Layout>
             </ProtectedRoute>
           }

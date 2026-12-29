@@ -1,150 +1,125 @@
-import React, { useState, useEffect, useCallback } from "react";
-import { Link } from "react-router-dom";
-import Note from "../components/Note";
+import React, { useState, useEffect, useCallback, useMemo } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import LoadingIndicator from "../components/LoadingIndicator";
-import { fetchNotes, fetchMonthlySummary, deleteNote } from "../services/notes";
-import { getCurrentMonthISO } from "../utils/date";
+import { fetchMonthlyHistory } from "../services/notes";
+import { getCurrentMonthISO, formatMonthLabel } from "../utils/date";
 import "../styles/Insight.css";
 
 function Insight() {
-  const [notes, setNotes] = useState([]);
-  const [totalAmount, setTotalAmount] = useState(0);
-  const [page, setPage] = useState(1);
-  const [hasNextPage, setHasNextPage] = useState(false);
+  const navigate = useNavigate();
+  const currentMonth = useMemo(() => getCurrentMonthISO(), []);
+
+  const [historyRange, setHistoryRange] = useState("12m"); // "12m" | "all" | "year:YYYY"
+  const [historyMonths, setHistoryMonths] = useState([]);
+  const [availableYears, setAvailableYears] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [deletingId, setDeletingId] = useState(null);
-  const [deleteActive, setDeleteActive] = useState(false);
-  const [status, setStatus] = useState(null);
+  const [error, setError] = useState("");
 
-  const currentMonth = getCurrentMonthISO();
-
-  const loadMonth = useCallback(async () => {
+  const loadHistory = useCallback(async (range) => {
     setLoading(true);
-    setStatus(null);
+    setError("");
     try {
-      const [notesData, summaryData] = await Promise.all([
-        fetchNotes({ month: currentMonth, page: 1 }),
-        fetchMonthlySummary(currentMonth),
-      ]);
-      setNotes(notesData.results ?? notesData);
-      setHasNextPage(Boolean(notesData.next));
-      setPage(1);
-      setTotalAmount(parseFloat(summaryData.total || 0));
+      let query = { months: 12 };
+      if (range === "all") {
+        query = { all: true };
+      } else if (range.startsWith("year:")) {
+        query = { year: range.slice(5) };
+      }
+      const data = await fetchMonthlyHistory(query);
+      setHistoryMonths(data.months ?? []);
+      setAvailableYears(data.available_years ?? []);
     } catch {
-      setStatus({ type: "error", text: "Failed to load monthly insight." });
+      setError("Failed to load monthly overview.");
     } finally {
       setLoading(false);
     }
-  }, [currentMonth]);
+  }, []);
 
   useEffect(() => {
-    loadMonth();
-  }, [loadMonth]);
+    loadHistory(historyRange);
+  }, [historyRange, loadHistory]);
 
-  const handleLoadMore = async () => {
-    if (loadingMore || !hasNextPage) return;
-    setLoadingMore(true);
-    try {
-      const nextPage = page + 1;
-      const data = await fetchNotes({ month: currentMonth, page: nextPage });
-      setNotes((prev) => [...prev, ...(data.results ?? [])]);
-      setHasNextPage(Boolean(data.next));
-      setPage(nextPage);
-    } catch {
-      setStatus({ type: "error", text: "Failed to load more entries." });
-    } finally {
-      setLoadingMore(false);
-    }
-  };
-
-  const handleDeleteNote = async (note) => {
-    setDeletingId(note.id);
-    setStatus(null);
-    try {
-      await deleteNote(note.id);
-      setNotes((prev) => prev.filter((item) => item.id !== note.id));
-      const amount = parseFloat(note.amount);
-      if (Number.isFinite(amount)) {
-        setTotalAmount((prev) => prev - amount);
-      }
-      setStatus({ type: "success", text: `Deleted "${note.title}".` });
-    } catch {
-      setStatus({ type: "error", text: "Failed to delete entry." });
-    } finally {
-      setDeletingId(null);
-    }
-  };
+  const maxHistoryAbs = useMemo(() => {
+    const maxVal = historyMonths.reduce(
+      (max, item) => Math.max(max, Math.abs(parseFloat(item.total || 0))),
+      0
+    );
+    return maxVal || 1;
+  }, [historyMonths]);
 
   return (
     <div className="insight-container">
       <header className="insight-header">
+        <Link to={`/insight/${currentMonth}`} className="btn btn-secondary">
+          Monthly Details
+        </Link>
         <Link to="/" className="btn btn-secondary">
           Home
         </Link>
       </header>
 
-      <h1>Monthly Insight</h1>
+      <h1>Monthly Overview</h1>
 
-      {status && (
-        <div
-          className={`status-message ${
-            status.type === "error" ? "status-error" : "status-success"
-          }`}
-          role="status"
-        >
-          {status.text}
+      {error && (
+        <div className="status-message status-error" role="status">
+          {error}
         </div>
       )}
 
-      <div className="insight-summary">
-        <h2>Total for {currentMonth}: {totalAmount.toFixed(2)}</h2>
-        <button
-          type="button"
-          onClick={() => setDeleteActive((active) => !active)}
-          className="btn-activate-delete"
-        >
-          {deleteActive ? "Deactivate Delete" : "Activate Delete"}
-        </button>
-      </div>
+      <section className="insight-card">
+        <div className="card-header">
+          <h2>Months</h2>
+          <select
+            className="range-select"
+            aria-label="Overview time range"
+            value={historyRange}
+            onChange={(e) => setHistoryRange(e.target.value)}
+          >
+            <option value="12m">Last 12 months</option>
+            <option value="all">All time</option>
+            {availableYears.map((yr) => (
+              <option key={yr} value={`year:${yr}`}>
+                Year {yr}
+              </option>
+            ))}
+          </select>
+        </div>
 
-      <div className="notes-list-container">
-        <div className="notes-header">
-          <span>Title</span>
-          <span>Date</span>
-          <span className="col-right">Amount</span>
-          <span className="col-center">Action</span>
-        </div>
-        <div className="notes-body">
-          {loading ? (
-            <LoadingIndicator />
-          ) : notes.length === 0 ? (
-            <p className="empty-state">No entries recorded for this month yet.</p>
-          ) : (
-            notes.map((note) => (
-              <Note
-                key={note.id}
-                note={note}
-                onDelete={handleDeleteNote}
-                deleteActive={deleteActive}
-                isDeleting={deletingId === note.id}
-              />
-            ))
-          )}
-        </div>
-        {hasNextPage && (
-          <div className="load-more-container">
-            <button
-              type="button"
-              className="btn btn-secondary"
-              onClick={handleLoadMore}
-              disabled={loadingMore}
-            >
-              {loadingMore ? "Loading..." : "Load more"}
-            </button>
+        {loading ? (
+          <LoadingIndicator />
+        ) : historyMonths.length === 0 ? (
+          <p className="empty-state">No historical data recorded yet.</p>
+        ) : (
+          <div className="bar-list">
+            {historyMonths.map((item) => {
+              const val = parseFloat(item.total || 0);
+              const pct = Math.min(100, (Math.abs(val) / maxHistoryAbs) * 100);
+              const isCurrent = item.month === currentMonth;
+              return (
+                <button
+                  key={item.month}
+                  type="button"
+                  className={`bar-row bar-row-clickable ${
+                    isCurrent ? "bar-row-active" : ""
+                  }`}
+                  onClick={() => navigate(`/insight/${item.month}`)}
+                >
+                  <span className="bar-label">{formatMonthLabel(item.month)}</span>
+                  <div className="bar-track">
+                    <div
+                      className={`bar-fill ${val < 0 ? "bar-fill-negative" : ""}`}
+                      style={{ width: `${pct}%` }}
+                    />
+                  </div>
+                  <span className="bar-meta">
+                    {val.toFixed(2)} <small>({item.count})</small>
+                  </span>
+                </button>
+              );
+            })}
           </div>
         )}
-      </div>
+      </section>
     </div>
   );
 }

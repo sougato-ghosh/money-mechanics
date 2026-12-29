@@ -41,3 +41,50 @@
   color: #757575;
   cursor: not-allowed;
 }
+
+@media (max-width: 600px) {
+  .note-item-row {
+    grid-template-columns: 1fr auto;
+    grid-template-areas:
+      "title amount"
+      "date action";
+    row-gap: 6px;
+    column-gap: 12px;
+    padding: 12px 2px;
+  }
+
+  .note-item-row span {
+    padding: 0;
+  }
+
+  .note-item-row .note-title {
+    grid-area: title;
+    white-space: normal;
+    overflow: visible;
+    text-overflow: unset;
+    word-break: break-word;
+  }
+
+  .note-item-row .note-amount {
+    grid-area: amount;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    overflow: visible;
+    text-overflow: unset;
+  }
+
+  .note-item-row .note-date {
+    grid-area: date;
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    overflow: visible;
+    text-overflow: unset;
+  }
+
+  .note-item-row .delete-button {
+    grid-area: action;
+    justify-self: end;
+    padding: 4px 10px;
+    font-size: 0.85rem;
+  }
+}

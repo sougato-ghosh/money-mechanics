@@ -45,6 +45,9 @@ class NoteAPITests(APITestCase):
         self.note_nov = Note.objects.create(
             title="Transport", using_date="2026-11-20", amount=Decimal("40.00"), author=self.user_a
         )
+        self.note_prev_year = Note.objects.create(
+            title="Dinner", using_date="2025-06-05", amount=Decimal("70.00"), author=self.user_a
+        )
         self.note_other_user = Note.objects.create(
             title="Bob Dinner", using_date="2026-12-11", amount=Decimal("80.00"), author=self.user_b
         )
@@ -57,9 +60,9 @@ class NoteAPITests(APITestCase):
         self.client.force_authenticate(user=self.user_a)
         response = self.client.get(reverse("note-list"))
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(response.data["count"], 3)
+        self.assertEqual(response.data["count"], 4)
         titles = [item["title"] for item in response.data["results"]]
-        self.assertEqual(titles, ["Refund", "Lunch", "Transport"])
+        self.assertEqual(titles, ["Refund", "Lunch", "Transport", "Dinner"])
 
     def test_filter_by_month(self):
         self.client.force_authenticate(user=self.user_a)
@@ -75,13 +78,21 @@ class NoteAPITests(APITestCase):
             response = self.client.get(reverse("note-list"), {"month": bad_value})
             self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
-    def test_summary_aggregates_including_negative_amounts(self):
+    def test_summary_aggregates_including_categories_and_negative_amounts(self):
         self.client.force_authenticate(user=self.user_a)
         response = self.client.get(reverse("note-summary"), {"month": "2026-12"})
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(
             response.data,
-            {"month": "2026-12", "total": "49.50", "count": 2},
+            {
+                "month": "2026-12",
+                "total": "49.50",
+                "count": 2,
+                "categories": [
+                    {"category": "Lunch", "total": "65.00", "count": 1},
+                    {"category": "Others", "total": "-15.50", "count": 1},
+                ],
+            },
         )
 
     def test_summary_empty_month_returns_zero(self):
@@ -90,7 +101,38 @@ class NoteAPITests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(
             response.data,
-            {"month": "2025-01", "total": "0.00", "count": 0},
+            {"month": "2025-01", "total": "0.00", "count": 0, "categories": []},
+        )
+
+    def test_history_all_and_year_filters(self):
+        self.client.force_authenticate(user=self.user_a)
+
+        all_res = self.client.get(reverse("note-history"), {"all": "true"})
+        self.assertEqual(all_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(all_res.data["available_years"], [2026, 2025])
+        self.assertEqual(
+            all_res.data["months"],
+            [
+                {"month": "2026-12", "total": "49.50", "count": 2},
+                {"month": "2026-11", "total": "40.00", "count": 1},
+                {"month": "2025-06", "total": "70.00", "count": 1},
+            ],
+        )
+
+        year_res = self.client.get(reverse("note-history"), {"year": "2026"})
+        self.assertEqual(year_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(year_res.data["months"]), 2)
+        self.assertEqual(year_res.data["months"][0]["month"], "2026-12")
+
+    def test_history_invalid_params_return_400(self):
+        self.client.force_authenticate(user=self.user_a)
+        self.assertEqual(
+            self.client.get(reverse("note-history"), {"year": "abc"}).status_code,
+            status.HTTP_400_BAD_REQUEST,
+        )
+        self.assertEqual(
+            self.client.get(reverse("note-history"), {"months": "0"}).status_code,
+            status.HTTP_400_BAD_REQUEST,
         )
 
     def test_create_update_delete_and_negative_amount_allowed(self):

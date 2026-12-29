@@ -1,8 +1,11 @@
 import React from "react";
 import { Link } from "react-router-dom";
+import { getCurrentMonthISO } from "../utils/date";
 import "./Sidebar.css";
 
 const Sidebar = ({ isOpen, toggleSidebar }) => {
+  const currentMonth = getCurrentMonthISO();
+
   return (
     <div className={`sidebar ${isOpen ? "open" : ""}`}>
       <div className="sidebar-header">
@@ -19,8 +22,17 @@ const Sidebar = ({ isOpen, toggleSidebar }) => {
             </Link>
           </li>
           <li>
+            <Link
+              to={`/insight/${currentMonth}`}
+              className="sidebar-link"
+              onClick={toggleSidebar}
+            >
+              Monthly Details
+            </Link>
+          </li>
+          <li>
             <Link to="/insight" className="sidebar-link" onClick={toggleSidebar}>
-              Insight
+              Monthly Overview
             </Link>
           </li>
           <li>

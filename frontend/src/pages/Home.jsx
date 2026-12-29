@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { createNote } from "../services/notes";
-import { getLocalTodayISO } from "../utils/date";
+import { getLocalTodayISO, getCurrentMonthISO } from "../utils/date";
 import "../styles/Home.css";
 
 const MEAL_SECTIONS = ["Lunch", "Dinner"];
@@ -62,7 +62,7 @@ const Home = () => {
   return (
     <div className="container">
       <header className="home-header">
-        <Link to="/insight" className="btn btn-secondary">
+        <Link to={`/insight/${getCurrentMonthISO()}`} className="btn btn-secondary">
           Insight
         </Link>
       </header>
